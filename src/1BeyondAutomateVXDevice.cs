@@ -415,9 +415,10 @@ namespace PepperDash.Essentials.Plugins
                 return;
             }
 
-            // Overriding this method replaces the base class, which is what adds Essentials' default messengers; ask for the one this
-            // device needs, the camera list (the room's camera tabs), without doubling the auto-mode messenger added below.
-            mc.AddDefaultMessengersForDevice(this, new[] { typeof(IHasCamerasWithControls) });
+            // Overriding this method replaces the base class, which is what adds Essentials' default messengers; ask for the ones this
+            // device needs: the camera list (the room's camera tabs) and the online status (the system status page), without
+            // doubling the auto-mode messenger added below.
+            mc.AddDefaultMessengersForDevice(this, new[] { typeof(IHasCamerasWithControls), typeof(ICommunicationMonitor) });
 
             var iHasCameraAutoModeMessenger = new IHasCameraAutoModeMessenger($"{Key}-cameraAutoMode", $"/device/{Key}", this);
             mc.AddDeviceMessenger(iHasCameraAutoModeMessenger);
