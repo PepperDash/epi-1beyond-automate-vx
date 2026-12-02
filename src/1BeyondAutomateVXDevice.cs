@@ -17,9 +17,21 @@ using ApiCamera = PepperDash.Essentials.Plugins.ApiObjects.Camera;
 
 namespace PepperDash.Essentials.Plugins
 {
-    public class OneBeyondAutomateVx : EssentialsBridgeableDevice, IHasCamerasWithControls, IHasCameraAutoMode, IHasPowerControl
+    public class OneBeyondAutomateVx : EssentialsBridgeableDevice, IHasCamerasWithControls, IHasCameraAutoMode, IHasPowerControl, ICommunicationMonitor
     {
         private const string ApiPath = "/api";
+
+        /// <summary>
+        /// Online status of the Automate VX server, shown on the system status page: warning after 60 s and error after 120 s
+        /// without an answer (the device asks every 30 s).
+        /// </summary>
+        public StatusMonitorBase CommunicationMonitor => _monitor;
+
+        private readonly VxStatusMonitor _monitor;
+
+        private CTimer _heartbeatTimer;
+
+        private const long HeartbeatMs = 30000;
 
         #region IRestfulComms
 
@@ -335,6 +347,7 @@ namespace PepperDash.Essentials.Plugins
             {
                 _client = client;
                 _config = config;
+                _monitor = new VxStatusMonitor(this, 60000, 120000);
 
                 if (_client == null)
                 {
@@ -435,7 +448,7 @@ namespace PepperDash.Essentials.Plugins
                         scenario.Id.ToString(), scenario.Name, scenario.Id, this);
                 }
 
-                ScenariosSelectableItems = new ScenariosSelectableItems($"{Key}-scenarioItems", "Scenario Items", selectableScenarios);
+                ScenariosSelectableItems = new ScenariosSelectableItems($"{Key}-scenarioItems", Name, selectableScenarios);
 
                 ScenariosChanged += (o, a) =>
                 {
@@ -485,6 +498,17 @@ namespace PepperDash.Essentials.Plugins
 
             GetToken();
 
+            _monitor.Start();
+            _heartbeatTimer = new CTimer(o => Heartbeat(), null, HeartbeatMs, HeartbeatMs);
+        }
+
+        /// <summary>
+        /// Asks the VX something small so the monitor hears from it while nothing else is happening (the token again if it has none).
+        /// </summary>
+        private void Heartbeat()
+        {
+            if (string.IsNullOrEmpty(Token)) GetToken();
+            else GetAutoSwitchStatus();
         }
 
         private void SetupCameras()
@@ -776,6 +800,8 @@ namespace PepperDash.Essentials.Plugins
                 Debug.LogVerbose(this,
                     "OnResponseReceived: Request = {0} > Code = {1} | ContentString = {2}",
                     args.Request, args.Code, args.ContentString);
+
+                if (args.Code == 200) _monitor.ResponseReceived();
 
                 var request = args.Request.ToLower();
                 var content = args.ContentString;
