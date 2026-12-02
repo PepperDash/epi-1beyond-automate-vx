@@ -348,6 +348,7 @@ namespace PepperDash.Essentials.Plugins
                 _client = client;
                 _config = config;
                 _monitor = new VxStatusMonitor(this, 60000, 120000);
+                _monitor.StatusChange += (o, a) => Debug.LogInformation(this, "VX status {0}: {1}", a.Status, _monitor.Message);
 
                 if (_client == null)
                 {
@@ -801,7 +802,8 @@ namespace PepperDash.Essentials.Plugins
                     "OnResponseReceived: Request = {0} > Code = {1} | ContentString = {2}",
                     args.Request, args.Code, args.ContentString);
 
-                if (args.Code == 200) _monitor.ResponseReceived();
+                // Any HTTP answer (even a 401 or 500) means the server is reachable; a request that gets no answer raises no event at all.
+                if (args.Code > 0) _monitor.ResponseReceived();
 
                 var request = args.Request.ToLower();
                 var content = args.ContentString;

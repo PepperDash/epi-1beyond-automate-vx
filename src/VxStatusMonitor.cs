@@ -5,7 +5,7 @@ namespace PepperDash.Essentials.Plugins
 {
     /// <summary>
     /// Online status of the Automate VX server. The server is a REST client, not a socket, so there is no connection to watch:
-    /// the device reports every HTTP 200 it gets back (<see cref="ResponseReceived"/>) and the monitor goes to warning, then error,
+    /// the device reports every HTTP answer it gets back (<see cref="ResponseReceived"/>) and the monitor goes to warning, then error,
     /// when none arrives in time. The device sends a small request on a timer so a quiet VX still answers.
     /// </summary>
     public class VxStatusMonitor : StatusMonitorBase
