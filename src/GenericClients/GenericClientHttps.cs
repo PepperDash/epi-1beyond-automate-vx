@@ -29,6 +29,14 @@ namespace PepperDash.Essentials.Plugins.GenericClients
 		public string Token { get; private set; }
 
 		/// <summary>
+		/// Forget the token (the server no longer accepts it)
+		/// </summary>
+		public void ClearToken()
+		{
+			Token = null;
+		}
+
+		/// <summary>
 		/// Constructor
 		/// </summary>
 		/// <param name="key"></param>
