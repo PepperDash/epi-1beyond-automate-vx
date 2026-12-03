@@ -28,6 +28,14 @@ namespace PepperDash.Essentials.Plugins.GenericClients
 		public string Token { get; private set; }
 
 		/// <summary>
+		/// Forget the token (the server no longer accepts it)
+		/// </summary>
+		public void ClearToken()
+		{
+			Token = null;
+		}
+
+		/// <summary>
 		/// Constructor
 		/// </summary>
 		/// <param name="key"></param>
@@ -189,8 +197,18 @@ error: {2}
 					{
 						if (args.Request.ToLower().Contains("get-token"))
 						{
-							var tokenResponse = ApiResponseParser.ParseTokenResponse(args.ContentString);
-							if (tokenResponse.Status == "OK")
+							TokenResponse tokenResponse = null;
+							try
+							{
+								tokenResponse = ApiResponseParser.ParseTokenResponse(args.ContentString);
+							}
+							catch (Exception e)
+							{
+								// A 200 with a null or malformed body is still an answer from the server: hand it on so the device sees it was reachable
+								this.LogError(e, "Get-Token response could not be parsed: {message}", e.Message);
+							}
+
+							if (tokenResponse != null && tokenResponse.Status == "OK")
 							{
 								Token = tokenResponse.Token;
 								ProcessSuccessResponse(args);

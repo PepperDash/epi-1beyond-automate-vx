@@ -17,5 +17,10 @@ namespace PepperDash.Essentials.Plugins.GenericClients
 		/// This event will fire when a response is received from the Host
 		/// </summary>
 		event EventHandler<GenericClientResponseEventArgs> ResponseReceived;
+
+		/// <summary>
+		/// Forget the authorization token, so the next request is sent with the basic credentials and asks for a new one
+		/// </summary>
+		void ClearToken();
 	}
 }

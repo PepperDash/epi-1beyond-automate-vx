@@ -17,9 +17,21 @@ using ApiCamera = PepperDash.Essentials.Plugins.ApiObjects.Camera;
 
 namespace PepperDash.Essentials.Plugins
 {
-    public class OneBeyondAutomateVx : EssentialsBridgeableDevice, IHasCamerasWithControls, IHasCameraAutoMode, IHasPowerControl
+    public class OneBeyondAutomateVx : EssentialsBridgeableDevice, IHasCamerasWithControls, IHasCameraAutoMode, IHasPowerControl, ICommunicationMonitor
     {
         private const string ApiPath = "/api";
+
+        /// <summary>
+        /// Online status of the Automate VX server, shown on the system status page: warning after 60 s and error after 120 s
+        /// without an answer (the device asks every 30 s).
+        /// </summary>
+        public StatusMonitorBase CommunicationMonitor => _monitor;
+
+        private readonly VxStatusMonitor _monitor;
+
+        private CTimer _heartbeatTimer;
+
+        private const long HeartbeatMs = 30000;
 
         #region IRestfulComms
 
@@ -82,6 +94,19 @@ namespace PepperDash.Essentials.Plugins
         public StringFeedback ResponseContentFeedback { get; private set; }
         public StringFeedback ResponseSuccessMessageFeedback { get; private set; }
         public StringFeedback ResponseErrorMessageFeedback { get; private set; }
+
+        /// <summary>
+        /// The scenarios this device knows, as selectable items.
+        /// </summary>
+        /// <remarks>
+        /// Public so a consumer can recall a scenario by key without referencing this plugin,
+        /// through the ISelectableItems interface the collection already implements. Keyed by the
+        /// scenario id as a string, matching what the device reports.
+        ///
+        /// Named for what it is rather than Scenarios, which is already the raw list this is
+        /// built from.
+        /// </remarks>
+        public ISelectableItems<string> SelectableScenarios => ScenariosSelectableItems;
 
         private ScenariosSelectableItems ScenariosSelectableItems;
 
@@ -322,6 +347,8 @@ namespace PepperDash.Essentials.Plugins
             {
                 _client = client;
                 _config = config;
+                _monitor = new VxStatusMonitor(this, 60000, 120000);
+                _monitor.StatusChange += (o, a) => Debug.LogInformation(this, "VX status {0}: {1}", a.Status, _monitor.Message);
 
                 if (_client == null)
                 {
@@ -364,6 +391,11 @@ namespace PepperDash.Essentials.Plugins
                 if (Scenarios == null)
                     Scenarios = new List<NameWithIdInt>();
 
+                // The scenario collection belongs to the device, not to Mobile Control: other consumers use SelectableScenarios whether or
+                // not Mobile Control is present, and it follows the scenarios as the server supplies them.
+                ScenariosSelectableItems = new ScenariosSelectableItems($"{Key}-scenarioItems", Name, BuildSelectableScenarios());
+                ScenariosChanged += (o, a) => ScenariosSelectableItems.Items = BuildSelectableScenarios();
+
 
                 _client.ResponseReceived += OnResponseReceived;
 
@@ -388,6 +420,11 @@ namespace PepperDash.Essentials.Plugins
                 return;
             }
 
+            // Overriding this method replaces the base class, which is what adds Essentials' default messengers; ask for the ones this
+            // device needs: the camera list (the room's camera tabs) and the online status (the system status page), without
+            // doubling the auto-mode messenger added below.
+            mc.AddDefaultMessengersForDevice(this, new[] { typeof(IHasCamerasWithControls), typeof(ICommunicationMonitor) });
+
             var iHasCameraAutoModeMessenger = new IHasCameraAutoModeMessenger($"{Key}-cameraAutoMode", $"/device/{Key}", this);
             mc.AddDeviceMessenger(iHasCameraAutoModeMessenger);
 
@@ -409,29 +446,8 @@ namespace PepperDash.Essentials.Plugins
             //var cameraSelectMessenger = new ISelectableItemsMessenger<string>($"{Key}-cameraManualSelect", $"/device/{Key}", cameraItems, "selectedCamera");
             //mc.AddDeviceMessenger(cameraSelectMessenger);
 
-            if (Scenarios != null)
+            if (ScenariosSelectableItems != null)
             {
-                var selectableScenarios = new Dictionary<string, ISelectableItem>();
-                foreach (var scenario in Scenarios)
-                {
-                    selectableScenarios[scenario.Id.ToString()] = new ScenariosSelectableItem(
-                        scenario.Id.ToString(), scenario.Name, scenario.Id, this);
-                }
-
-                ScenariosSelectableItems = new ScenariosSelectableItems($"{Key}-scenarioItems", "Scenario Items", selectableScenarios);
-
-                ScenariosChanged += (o, a) =>
-                {
-                    var scenarios = new Dictionary<string, ISelectableItem>();
-                    foreach (var scenario in Scenarios)
-                    {
-                        scenarios[scenario.Id.ToString()] = new ScenariosSelectableItem(
-                            scenario.Id.ToString(), scenario.Name, scenario.Id, this);
-                    }
-
-                    ScenariosSelectableItems.Items = scenarios;
-                };
-
                 var scenarioSelectMessenger = new ISelectableItemsMessenger<string>($"{Key}-scenarioSelect", $"/device/{Key}", ScenariosSelectableItems, "selectedScenario");
                 mc.AddDeviceMessenger(scenarioSelectMessenger);
             }
@@ -451,6 +467,20 @@ namespace PepperDash.Essentials.Plugins
             //}
         }
 
+        /// <summary>
+        /// The scenarios the server supplied, as selectable items keyed by scenario id
+        /// </summary>
+        private Dictionary<string, ISelectableItem> BuildSelectableScenarios()
+        {
+            var items = new Dictionary<string, ISelectableItem>();
+            foreach (var scenario in Scenarios ?? new List<NameWithIdInt>())
+            {
+                items[scenario.Id.ToString()] = new ScenariosSelectableItem(scenario.Id.ToString(), scenario.Name, scenario.Id, this);
+            }
+
+            return items;
+        }
+
         private void OneBeyondAutomateVx_ScenariosChanged(object sender, EventArgs e)
         {
             throw new NotImplementedException();
@@ -462,10 +492,23 @@ namespace PepperDash.Essentials.Plugins
         /// </summary>
         protected override void Initialize()
         {
-            GetToken();
-
+            // The cameras come from the config, not from the server: set them up first so the room has them even
+            // while the Automate VX server is unreachable.
             SetupCameras();
 
+            GetToken();
+
+            _monitor.Start();
+            _heartbeatTimer = new CTimer(o => Heartbeat(), null, HeartbeatMs, HeartbeatMs);
+        }
+
+        /// <summary>
+        /// Asks the VX something small so the monitor hears from it while nothing else is happening (the token again if it has none).
+        /// </summary>
+        private void Heartbeat()
+        {
+            if (string.IsNullOrEmpty(Token)) GetToken();
+            else GetAutoSwitchStatus();
         }
 
         private void SetupCameras()
@@ -758,8 +801,23 @@ namespace PepperDash.Essentials.Plugins
                     "OnResponseReceived: Request = {0} > Code = {1} | ContentString = {2}",
                     args.Request, args.Code, args.ContentString);
 
+                // Any HTTP answer (even a 401 or 500) means the server is reachable; a request that gets no answer raises no event at all.
+                if (args.Code > 0) _monitor.ResponseReceived();
+
                 var request = args.Request.ToLower();
                 var content = args.ContentString;
+
+                // The server no longer accepts the token (for example after a restart): drop it from the device and the client and ask for
+                // a new one, otherwise every request, the heartbeat included, keeps going out with the stale token. A refused Get-Token is
+                // left alone: its own handler clears the token, and asking again here would repeat the request without end.
+                if ((args.Code == 401 || args.Code == 403) && request != "get-token")
+                {
+                    this.LogWarning("Request '{request}' was refused ({code}); the token is no longer valid, getting a new one", args.Request, args.Code);
+                    ClearToken();
+                    _client.ClearToken();
+                    GetToken();
+                    return;
+                }
 
                 switch (request)
                 {
