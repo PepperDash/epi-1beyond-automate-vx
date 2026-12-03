@@ -49,6 +49,7 @@ Provided under MIT license
 - IHasCamerasWithControls
 - IHasCameraAutoMode
 - IHasPowerControl
+- ICommunicationMonitor
 - IRestfulComms
 <!-- END Interfaces Implemented -->
 <!-- START Base Classes -->
@@ -56,6 +57,7 @@ Provided under MIT license
 
 - EssentialsBridgeableDevice
 - JoinMapBaseAdvanced
+- StatusMonitorBase
 - EventArgs
 - RootResponse
 - MessengerBase
@@ -63,6 +65,8 @@ Provided under MIT license
 <!-- START Public Methods -->
 ### Public Methods
 
+- public void Select()
+- public void UpdateSelectedFromFeedback(int selectedId)
 - public void Select()
 - public void UpdateSelectedFromFeedback(int selectedId)
 - public void RebootCameras()
@@ -112,10 +116,11 @@ Provided under MIT license
 - public void PowerToggle()
 - public void SelectCamera(string key)
 - public void Select()
-- public void Select()
-- public void UpdateSelectedFromFeedback(int selectedId)
+- public void ResponseReceived()
+- public void ClearToken()
 - public void SendRequest(string requestType, string path, string content)
 - public void SendRequest(RequestType requestType, string path, string content)
+- public void ClearToken()
 - public void SendRequest(string requestType, string path, string content)
 - public void SendRequest(RequestType requestType, string path, string content)
 <!-- END Public Methods -->
