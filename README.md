@@ -28,6 +28,8 @@ Provided under MIT license
                 "deviceKey": "SampleString"
             }
         ],
+        "sortEnabled": true,
+        "sortMode": "nameAsc",
         "enableCameraReboot": true,
         "cameraRebootHour": 0,
         "cameraRebootMinute": 0
@@ -35,6 +37,19 @@ Provided under MIT license
 }
 ```
 <!-- END Config Example -->
+
+### Scenario sorting
+
+`sortEnabled` (default `false`) sorts the scenarios the VX reports (GetScenarios) before they are presented through `SelectableScenarios` / Mobile Control. `sortMode` picks the order:
+
+| `sortMode` | Order |
+|---|---|
+| `nameAsc` (default) | A-Z, case-insensitive, numbers by value ("Scene 2" before "Scene 10") |
+| `nameDesc` | Z-A |
+| `idAsc` | scenario id, lowest first |
+| `idDesc` | scenario id, highest first |
+
+Sorting changes only the order. Every item keeps the VX scenario id, so selecting one still calls GoToScenario with that id and ScenarioStatus still marks the right item. The SIMPL joins (scenario names, change scenario) stay indexed by scenario id and are not reordered.
 <!-- START Supported Types -->
 
 <!-- END Supported Types -->

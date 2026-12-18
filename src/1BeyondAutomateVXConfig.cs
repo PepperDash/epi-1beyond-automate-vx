@@ -15,7 +15,19 @@ namespace PepperDash.Essentials.Plugins
             [JsonProperty("cameras")]
             public List<CameraConfig> Cameras { get; set; }
 
-            [JsonProperty("enableCameraReboot")]            
+            /// <summary>
+            /// Sort the scenarios the VX reports before they are presented. Default false: the order the VX supplies.
+            /// </summary>
+            [JsonProperty("sortEnabled")]
+            public bool SortEnabled { get; set; }
+
+            /// <summary>
+            /// How to sort when sortEnabled is true: "nameAsc" (A-Z, default), "nameDesc" (Z-A), "idAsc", "idDesc"
+            /// </summary>
+            [JsonProperty("sortMode")]
+            public string SortMode { get; set; }
+
+            [JsonProperty("enableCameraReboot")]          
             public bool EnableCameraReboot { get; set; }
 
             [JsonProperty("cameraRebootHour")]

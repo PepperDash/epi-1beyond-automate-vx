@@ -472,13 +472,34 @@ namespace PepperDash.Essentials.Plugins
         /// </summary>
         private Dictionary<string, ISelectableItem> BuildSelectableScenarios()
         {
+            // Only the presentation order changes. Each item keeps the id the VX supplied, so Select() sends that id to
+            // GoToScenario and ScenarioStatus (matched by id in CurrentScenario) still lights the right item.
+            // Items are added in sorted order; the dictionary enumerates in insertion order as nothing is ever removed from it.
             var items = new Dictionary<string, ISelectableItem>();
-            foreach (var scenario in Scenarios ?? new List<NameWithIdInt>())
+            foreach (var scenario in ScenariosForPresentation())
             {
                 items[scenario.Id.ToString()] = new ScenariosSelectableItem(scenario.Id.ToString(), scenario.Name, scenario.Id, this);
             }
 
             return items;
+        }
+
+        /// <summary>
+        /// The scenarios in the order they are presented: as supplied, or sorted when sortEnabled is set.
+        /// Scenarios itself stays as supplied (the SIMPL scenario-name joins are indexed by scenario id).
+        /// </summary>
+        private List<NameWithIdInt> ScenariosForPresentation()
+        {
+            var scenarios = Scenarios ?? new List<NameWithIdInt>();
+            if (_config == null || !_config.SortEnabled) return scenarios;
+
+            ScenarioSortMode mode;
+            if (!ScenarioSorter.TryParseMode(_config.SortMode, out mode))
+            {
+                Debug.LogWarning(this, "sortMode '{0}' is not recognised (use nameAsc, nameDesc, idAsc, idDesc); using {1}", _config.SortMode, mode);
+            }
+
+            return ScenarioSorter.Sort(scenarios, mode);
         }
 
         private void OneBeyondAutomateVx_ScenariosChanged(object sender, EventArgs e)
