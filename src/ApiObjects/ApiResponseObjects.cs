@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace PepperDash.Essentials.Plugins.ApiObjects
 {
@@ -23,7 +25,13 @@ namespace PepperDash.Essentials.Plugins.ApiObjects
 		[JsonProperty("scenario", NullValueHandling = NullValueHandling.Ignore)]
 		public NameWithIdInt Scenario { get; set; }
 
-		[JsonProperty("cameras", NullValueHandling = NullValueHandling.Ignore)]
+		/// <summary>
+		/// The cameras in the answer. Most answers list each camera as an object; GoToScenario lists only
+		/// the IDs of the scenario's cameras, as bare numbers. Either form is read, a bare number as a
+		/// <see cref="Camera"/> with only its <see cref="Camera.Id"/> set.
+		/// </summary>
+		[JsonProperty("cameras", NullValueHandling = NullValueHandling.Ignore,
+			ItemConverterType = typeof(CameraOrIdConverter))]
 		public List<Camera> Cameras { get; set; }
 
 		public RootResponse()
@@ -55,6 +63,43 @@ namespace PepperDash.Essentials.Plugins.ApiObjects
 		public CameraAddressResponse()
 		{
 			Addresses = new List<string>();
+		}
+	}
+
+	/// <summary>
+	/// Reads a camera given either as an object or as its bare numeric ID.
+	/// </summary>
+	public class CameraOrIdConverter : JsonConverter
+	{
+		public override bool CanWrite { get { return false; } }
+
+		public override bool CanConvert(Type objectType)
+		{
+			return objectType == typeof(Camera);
+		}
+
+		public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+		{
+			var token = JToken.Load(reader);
+			switch (token.Type)
+			{
+				case JTokenType.Null:
+					return null;
+				case JTokenType.Integer:
+					return new Camera { Id = token.Value<int>() };
+				case JTokenType.String:
+					int id;
+					return int.TryParse(token.Value<string>(), out id) ? new Camera { Id = id } : null;
+				default:
+					var camera = new Camera();
+					serializer.Populate(token.CreateReader(), camera);
+					return camera;
+			}
+		}
+
+		public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+		{
+			throw new NotSupportedException();
 		}
 	}
 
