@@ -29,7 +29,7 @@ Provided under MIT license
             }
         ],
         "sortEnabled": true,
-        "sortMode": "nameAsc",
+        "sortMode": "SampleString",
         "enableCameraReboot": true,
         "cameraRebootHour": 0,
         "cameraRebootMinute": 0
@@ -64,13 +64,16 @@ Sorting changes only the order. Every item keeps the VX scenario id, so selectin
 - IHasCamerasWithControls
 - IHasCameraAutoMode
 - IHasPowerControl
+- ICommunicationMonitor
+- IComparer<string>
 - IRestfulComms
 <!-- END Interfaces Implemented -->
 <!-- START Base Classes -->
 ### Base Classes
 
-- EssentialsBridgeableDevice
+- StatusMonitorBase
 - JoinMapBaseAdvanced
+- EssentialsBridgeableDevice
 - EventArgs
 - RootResponse
 - MessengerBase
@@ -80,6 +83,8 @@ Sorting changes only the order. Every item keeps the VX scenario id, so selectin
 
 - public void Select()
 - public void UpdateSelectedFromFeedback(int selectedId)
+- public void Select()
+- public void ResponseReceived()
 - public void RebootCameras()
 - public void ClearToken()
 - public void GetToken()
@@ -127,10 +132,12 @@ Sorting changes only the order. Every item keeps the VX scenario id, so selectin
 - public void PowerToggle()
 - public void SelectCamera(string key)
 - public void Select()
-- public void Select()
 - public void UpdateSelectedFromFeedback(int selectedId)
+- public int Compare(string x, string y)
+- public void ClearToken()
 - public void SendRequest(string requestType, string path, string content)
 - public void SendRequest(RequestType requestType, string path, string content)
+- public void ClearToken()
 - public void SendRequest(string requestType, string path, string content)
 - public void SendRequest(RequestType requestType, string path, string content)
 <!-- END Public Methods -->
